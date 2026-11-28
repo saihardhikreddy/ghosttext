@@ -48,6 +48,15 @@ DEFAULTS = {
 }
 
 
+def _fits(value, default):
+    """Is `value` usable where DEFAULTS has `default`? (an int is fine for a float)"""
+    if isinstance(default, bool) or isinstance(value, bool):
+        return isinstance(value, bool) and isinstance(default, bool)
+    if isinstance(default, float):
+        return isinstance(value, (int, float))
+    return isinstance(value, type(default))
+
+
 class Config:
     def __init__(self):
         self._lock = threading.Lock()
@@ -60,7 +69,14 @@ class Config:
                 saved = json.load(f)
             if not isinstance(saved, dict):
                 raise ValueError("config.json must hold a JSON object")
-            self.data.update(saved)
+            for key, value in saved.items():
+                default = DEFAULTS.get(key)
+                if default is not None and not _fits(value, default):
+                    # e.g. "debounce_ms": "300" would crash the typing thread later on
+                    log.warning("config.json: %s should be %s, not %r; using %r",
+                                key, type(default).__name__, value, default)
+                    continue
+                self.data[key] = value
         except FileNotFoundError:
             self.save()
         except OSError as e:  # e.g. locked by another program: keep the settings in use

@@ -191,6 +191,30 @@ def test_broken_config_is_kept_not_overwritten():
             cfgmod.APP_DIR, cfgmod.CONFIG_PATH = old
 
 
+def test_config_value_of_wrong_type_falls_back_to_default():
+    import json
+    import tempfile
+    from pathlib import Path
+    from ghosttext import config as cfgmod
+    old = cfgmod.APP_DIR, cfgmod.CONFIG_PATH
+    with tempfile.TemporaryDirectory() as d:
+        cfgmod.APP_DIR, cfgmod.CONFIG_PATH = Path(d), Path(d) / "config.json"
+        try:
+            cfgmod.CONFIG_PATH.write_text(json.dumps({
+                "debounce_ms": "300", "autocorrect": "no", "excluded_apps": "Code.exe",
+                "min_token_logprob": -3, "max_words": 4, "my_own_key": [1],
+            }), encoding="utf-8")
+            c = cfgmod.Config()
+            assert c["debounce_ms"] == cfgmod.DEFAULTS["debounce_ms"]
+            assert c["autocorrect"] is True
+            assert c["excluded_apps"] == cfgmod.DEFAULTS["excluded_apps"]
+            assert c["min_token_logprob"] == -3  # an int is fine for a float setting
+            assert c["max_words"] == 4
+            assert c["my_own_key"] == [1]  # unknown keys are kept as they are
+        finally:
+            cfgmod.APP_DIR, cfgmod.CONFIG_PATH = old
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
