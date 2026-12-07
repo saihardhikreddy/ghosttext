@@ -157,6 +157,19 @@ def test_finger_slips_fixed():
         assert _AC.correct(typo) == fix, (typo, _AC.correct(typo))
 
 
+
+def test_typo_table_fixes_are_real_words():
+    # A misspelt replacement in TYPOS would be typed into every app, so each fix (and each
+    # word of a multi-word fix like "a lot") must be in the dictionary.
+    from ghosttext.autocorrect import TYPOS
+    for typo, fix in TYPOS.items():
+        if fix is None:
+            continue
+        for part in fix.split():
+            assert _AC.is_known(part.lower()), (typo, fix)
+        assert typo == typo.lower(), typo  # correct() looks words up lowercased
+
+
 def test_clean_completion():
     assert clean_completion("I am going to the ", " store to buy milk. Then home") == "store to buy milk."
     assert clean_completion("Thanks for your hel", "p with the project.") == "p with the project."
