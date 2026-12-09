@@ -228,6 +228,44 @@ def test_config_value_of_wrong_type_falls_back_to_default():
             cfgmod.APP_DIR, cfgmod.CONFIG_PATH = old
 
 
+
+def test_model_download_cut_off_is_not_kept():
+    # The server promises 1000 bytes, sends 300 and closes; urllib returns them without an
+    # error. That file used to become the model, which llama-server then failed to load.
+    import http.server
+    import tempfile
+    import threading
+    from pathlib import Path
+    from ghosttext import config as cfgmod
+    from ghosttext.completer import LocalModel
+
+    class Truncating(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", "1000")
+            self.end_headers()
+            self.wfile.write(b"x" * 300)
+            self.close_connection = True
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Truncating)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    old_root = cfgmod.ROOT
+    with tempfile.TemporaryDirectory() as d:
+        cfgmod.ROOT = Path(d)
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/model.gguf"
+            m = LocalModel({"server_port": 0, "model_url": url})
+            assert m._download_model() is None
+            assert "model download failed" in m.status
+            assert not (Path(d) / "models" / "model.gguf").exists()  # retried on next launch
+        finally:
+            cfgmod.ROOT = old_root
+            server.shutdown()
+            server.server_close()
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

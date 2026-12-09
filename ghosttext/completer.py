@@ -78,6 +78,11 @@ class LocalModel:
                     done += len(chunk)
                     pct = f"{done * 100 // total}%" if total else f"{done >> 20} MB"
                     self.status = f"downloading model {pct} (one-time)"
+            # A connection the server closes early ends the loop like a finished download
+            # (urllib raises nothing). Saved as the model, the short file made llama-server
+            # exit on every launch, and the download was never retried because the file existed.
+            if total and done != total:
+                raise OSError(f"download cut off after {done} of {total} bytes")
             part.replace(dest)
             return dest
         except Exception as e:
