@@ -157,6 +157,12 @@ def test_finger_slips_fixed():
         assert _AC.correct(typo) == fix, (typo, _AC.correct(typo))
 
 
+def test_im_acronym_left_alone():
+    assert _AC.correct("im") == "I'm" and _AC.correct("Im", sentence_start=True) == "I'm"
+    assert _AC.correct("ive") == "I've"
+    assert _AC.correct("IM") is None and _AC.correct("IVE") is None
+    assert _AC.correct("DONT") == "DON'T"  # other shouted slips are still fixed
+
 
 def test_typo_table_fixes_are_real_words():
     # A misspelt replacement in TYPOS would be typed into every app, so each fix (and each

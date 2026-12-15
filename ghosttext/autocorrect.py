@@ -126,6 +126,8 @@ class AutoCorrect:
                 return None
             if lower == "i":
                 return "I" if word == "i" else None
+            if fix in ("I'm", "I've") and word.isupper():
+                return None  # "IM" is an instant message, not a shouted "im"
             return match_case(word, fix) if fix != "I'm" and fix != "I've" else fix
         if len(word) < 3:
             return None
