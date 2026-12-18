@@ -234,6 +234,26 @@ def test_config_value_of_wrong_type_falls_back_to_default():
             cfgmod.APP_DIR, cfgmod.CONFIG_PATH = old
 
 
+def test_config_lists_keep_only_names():
+    import json
+    import tempfile
+    from pathlib import Path
+    from ghosttext import config as cfgmod
+    old = cfgmod.APP_DIR, cfgmod.CONFIG_PATH
+    with tempfile.TemporaryDirectory() as d:
+        cfgmod.APP_DIR, cfgmod.CONFIG_PATH = Path(d), Path(d) / "config.json"
+        try:
+            cfgmod.CONFIG_PATH.write_text(json.dumps({
+                "excluded_apps": ["Code.exe", None, 7, "Slack.exe"],
+                "ignored_words": ["teh", ["x"]],
+            }), encoding="utf-8")
+            c = cfgmod.Config()
+            assert c["excluded_apps"] == ["Code.exe", "Slack.exe"]
+            assert c["ignored_words"] == ["teh"]
+            assert c.is_excluded("slack.exe") and not c.is_excluded("notepad.exe")
+        finally:
+            cfgmod.APP_DIR, cfgmod.CONFIG_PATH = old
+
 
 def test_model_download_cut_off_is_not_kept():
     # The server promises 1000 bytes, sends 300 and closes; urllib returns them without an

@@ -76,6 +76,12 @@ class Config:
                     log.warning("config.json: %s should be %s, not %r; using %r",
                                 key, type(default).__name__, value, default)
                     continue
+                if isinstance(default, list) and not all(isinstance(x, str) for x in value):
+                    # e.g. "excluded_apps": ["Code.exe", null] made is_excluded() raise on
+                    # every focus change; keep the names and drop the rest
+                    log.warning("config.json: %s should list names only; ignoring %r",
+                                key, [x for x in value if not isinstance(x, str)])
+                    value = [x for x in value if isinstance(x, str)]
                 self.data[key] = value
         except FileNotFoundError:
             self.save()
