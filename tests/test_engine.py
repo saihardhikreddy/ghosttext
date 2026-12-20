@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ghosttext import win32 as w  # noqa: E402
 from ghosttext.autocorrect import AutoCorrect  # noqa: E402
-from ghosttext.completer import clean_completion  # noqa: E402
+from ghosttext.completer import clean_completion, split_for_healing  # noqa: E402
 from ghosttext.engine import Engine  # noqa: E402
 
 _AC = AutoCorrect()
@@ -189,6 +189,15 @@ def test_clean_completion_keeps_abbreviations():
     assert clean_completion("bring snacks, ", " e.g. chips and juice. Thanks") == "e.g. chips and juice."
     assert clean_completion("an appointment with D", "r. Rao at noon. Ok") == "r. Rao at noon."
     assert clean_completion("see ", " you soon. No worries") == "you soon."
+
+
+def test_split_for_healing_backs_up_to_a_whole_word():
+    assert split_for_healing("thanks for your hel") == ("thanks for your", " hel")
+    assert split_for_healing("see you ") == ("see you", " ")
+    assert split_for_healing("my résu") == ("my", " résu")  # not "my ré" + "su"
+    assert split_for_healing("naïve") == ("naïve", "")  # nothing before the word to keep
+    assert split_for_healing("don't wor") == ("don't", " wor")
+    assert split_for_healing("x_y") == ("x_", "y")  # "_" is not part of a word
 
 
 def test_broken_config_is_kept_not_overwritten():

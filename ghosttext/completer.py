@@ -189,10 +189,13 @@ def split_for_healing(context):
     """Models complete badly from a dangling space or half a word, because those
     tokenize unnaturally. Back up to the last whole word and make the model
     regenerate the tail (constrained by a grammar), e.g.
-    'thanks for your hel' -> prompt 'thanks for your', must start with ' hel'."""
+    'thanks for your hel' -> prompt 'thanks for your', must start with ' hel'.
+
+    Letters outside A-Z count as part of the word too: 'my résu' used to back up only to
+    'su', leaving the prompt ending in half a word ('my ré'), which is what healing avoids."""
     if context.endswith(" ") and context.strip():
         return context[:-1], " "
-    m = re.search(r" ?[A-Za-z0-9']+\Z", context)
+    m = re.search(r" ?(?:[^\W_]|')+\Z", context)
     if m and m.start() > 0:
         return context[:m.start()], m.group(0)
     return context, ""
