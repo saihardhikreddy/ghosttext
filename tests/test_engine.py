@@ -243,6 +243,29 @@ def test_config_value_of_wrong_type_falls_back_to_default():
             cfgmod.APP_DIR, cfgmod.CONFIG_PATH = old
 
 
+def test_config_out_of_range_numbers_fall_back_to_default():
+    import json
+    import tempfile
+    from pathlib import Path
+    from ghosttext import config as cfgmod
+    old = cfgmod.APP_DIR, cfgmod.CONFIG_PATH
+    with tempfile.TemporaryDirectory() as d:
+        cfgmod.APP_DIR, cfgmod.CONFIG_PATH = Path(d), Path(d) / "config.json"
+        try:
+            cfgmod.CONFIG_PATH.write_text(json.dumps({
+                "server_port": 70000, "max_words": 0, "debounce_ms": -50,
+                "min_token_logprob": float("nan"), "min_total_logprob": 1.5,
+                "type_delay_ms": 0, "context_chars": 300,
+            }), encoding="utf-8")
+            c = cfgmod.Config()
+            for key in ("server_port", "max_words", "debounce_ms", "min_token_logprob", "min_total_logprob"):
+                assert c[key] == cfgmod.DEFAULTS[key], key
+            assert c["type_delay_ms"] == 0  # the lowest allowed value is kept
+            assert c["context_chars"] == 300
+        finally:
+            cfgmod.APP_DIR, cfgmod.CONFIG_PATH = old
+
+
 def test_config_lists_keep_only_names():
     import json
     import tempfile

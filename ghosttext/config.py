@@ -48,6 +48,33 @@ DEFAULTS = {
 }
 
 
+# Lowest and highest usable value of numeric settings (None = no limit). Out of range, the
+# setting falls back to its default: "server_port": 70000 kept llama-server from starting,
+# "max_words": 0 cut every suggestion to nothing, and a negative "debounce_ms" scheduled
+# completions in the past.
+LIMITS = {
+    "debounce_ms": (0, None),
+    "max_words": (1, None),
+    "min_context_chars": (0, None),
+    "server_port": (1, 65535),
+    "gpu_layers": (0, None),
+    "context_chars": (1, None),
+    "type_delay_ms": (0, None),
+    "min_token_logprob": (None, 0),
+    "min_total_logprob": (None, 0),
+}
+
+
+def _in_range(key, value):
+    """Is a numeric `value` inside LIMITS[key]? NaN and infinity never are."""
+    if key not in LIMITS:
+        return True
+    if value != value or value in (float("inf"), float("-inf")):
+        return False
+    low, high = LIMITS[key]
+    return (low is None or value >= low) and (high is None or value <= high)
+
+
 def _fits(value, default):
     """Is `value` usable where DEFAULTS has `default`? (an int is fine for a float)"""
     if isinstance(default, bool) or isinstance(value, bool):
@@ -75,6 +102,9 @@ class Config:
                     # e.g. "debounce_ms": "300" would crash the typing thread later on
                     log.warning("config.json: %s should be %s, not %r; using %r",
                                 key, type(default).__name__, value, default)
+                    continue
+                if not _in_range(key, value):
+                    log.warning("config.json: %s = %r is out of range; using %r", key, value, default)
                     continue
                 if isinstance(default, list) and not all(isinstance(x, str) for x in value):
                     # e.g. "excluded_apps": ["Code.exe", null] made is_excluded() raise on
