@@ -192,9 +192,13 @@ def split_for_healing(context):
     'thanks for your hel' -> prompt 'thanks for your', must start with ' hel'.
 
     Letters outside A-Z count as part of the word too: 'my résu' used to back up only to
-    'su', leaving the prompt ending in half a word ('my ré'), which is what healing avoids."""
+    'su', leaving the prompt ending in half a word ('my ré'), which is what healing avoids.
+
+    All trailing spaces move into the forced part, not just the last one: 'see you  '
+    (a double space) used to leave the prompt as 'see you ', ending in the dangling space."""
     if context.endswith(" ") and context.strip():
-        return context[:-1], " "
+        head = context.rstrip(" ")
+        return head, context[len(head):]
     m = re.search(r" ?(?:[^\W_]|')+\Z", context)
     if m and m.start() > 0:
         return context[:m.start()], m.group(0)

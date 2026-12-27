@@ -194,6 +194,7 @@ def test_clean_completion_keeps_abbreviations():
 def test_split_for_healing_backs_up_to_a_whole_word():
     assert split_for_healing("thanks for your hel") == ("thanks for your", " hel")
     assert split_for_healing("see you ") == ("see you", " ")
+    assert split_for_healing("see you  ") == ("see you", "  ")  # prompt never ends in a space
     assert split_for_healing("my résu") == ("my", " résu")  # not "my ré" + "su"
     assert split_for_healing("naïve") == ("naïve", "")  # nothing before the word to keep
     assert split_for_healing("don't wor") == ("don't", " wor")
