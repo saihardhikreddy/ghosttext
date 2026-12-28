@@ -112,13 +112,36 @@ def test_leaves_names_urls_and_code_alone():
     assert out == "see github.com/hardhik and foo_bar or Hardhik ", out
 
 
-def test_backspace_undoes_fix_and_learns_word():
+def test_one_backspace_undoes_fix_without_learning_word():
     e = make_engine()
     screen = type_into(e, "hello teh ")
     assert screen == "hello the "
     screen = backspace(e, screen)
     assert screen == "hello teh ", screen
+    assert "teh" not in e.autocorrect.ignored
+    assert e.config["ignored_words"] == []
+    screen += type_into(e, "and teh ")
+    assert screen.endswith("teh and the "), screen
+
+
+def test_backspacing_into_undone_word_does_not_refix_it():
+    e = make_engine()
+    screen = type_into(e, "hello teh ")
+    screen = backspace(e, screen)          # undo -> "hello teh "
+    screen = backspace(e, screen)          # remove the space -> "hello teh"
+    screen += type_into(e, ", ok ")
+    assert screen == "hello teh, ok ", screen
+
+
+def test_second_undo_of_same_word_learns_it():
+    e = make_engine()
+    screen = type_into(e, "hello teh ")
+    screen = backspace(e, screen)
+    screen += type_into(e, "and teh ")
+    screen = backspace(e, screen)
+    assert screen == "hello teh and teh ", screen
     assert "teh" in e.autocorrect.ignored
+    assert e.config["ignored_words"] == ["teh"]
     screen += type_into(e, "teh ")
     assert screen.endswith("teh teh "), screen
     e.autocorrect.ignored.discard("teh")

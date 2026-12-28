@@ -1,7 +1,7 @@
 """End-to-end check in Chromium (Edge) using a throwaway profile and a blank
 <textarea> app window, so nothing touches the user's own browser session.
 
-    .venv\\Scripts\\python tests\\e2e_browser.py [--shot out.png]
+    .venv\\Scripts\\python tests\\e2e_browser.py [--chrome] [--shot out.png]
 """
 import ctypes
 import os
@@ -19,6 +19,8 @@ from tests.e2e_harness import tap, u  # noqa: E402
 
 EDGE = [p for p in (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
                     r"C:\Program Files\Microsoft\Edge\Application\msedge.exe") if os.path.exists(p)]
+CHROME = [p for p in (r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+                      os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe")) if os.path.exists(p)]
 PAGE = ("data:text/html,<title>GhostText browser test</title>"
         "<textarea autofocus style='font:22px Segoe UI;width:94vw;height:80vh'></textarea>")
 
@@ -32,7 +34,8 @@ def title(h):
 def main():
     w.set_dpi_aware()
     profile = tempfile.mkdtemp(prefix="ghosttext-edge-")
-    proc = subprocess.Popen([EDGE[0], f"--user-data-dir={profile}", "--no-first-run",
+    browser = CHROME[0] if "--chrome" in sys.argv else EDGE[0]
+    proc = subprocess.Popen([browser, f"--user-data-dir={profile}", "--no-first-run",
                              "--no-default-browser-check", "--window-size=1000,400",
                              "--window-position=150,150", f"--app={PAGE}"])
     win = None

@@ -42,6 +42,8 @@ class Engine:
         self.seq = 0
         self.ghost = None
         self.last_fix = None
+        self.undo_counts = {}
+        self.skip_once = None
         self.fg = None
         self.focus = None
         self.exe = ""
@@ -86,7 +88,9 @@ class Engine:
 
     def reinstall(self):
         """UI thread. Windows silently removes a low-level hook that once answered too slowly."""
-        log.warning("input hooks went quiet; reinstalling")
+        # Usually a false alarm: touchpad gestures, pen/touch and input to elevated windows
+        # count as input to Windows but never reach a low-level hook. Reinstalling is cheap.
+        log.debug("input hooks went quiet; reinstalling")
         self.uninstall()
         self._hook()
 
@@ -304,6 +308,9 @@ class Engine:
             log.debug("no word before boundary (buffer len %d)", len(self.buffer))
             return False
         word, before = m.group(1), self.buffer[:m.start()]
+        skip, self.skip_once = self.skip_once, None
+        if skip and word.lower() == skip.lower():
+            return False
         # Leave URLs, emails, paths, handles and code-ish tokens alone.
         if before and before[-1] not in " \t\n(\"'[{":
             return False
@@ -333,11 +340,18 @@ class Engine:
         self.clear_ghost()
         self.injector.submit(word + boundary, len(fix) + len(boundary))
         self.buffer = self.buffer[:-(len(fix) + len(boundary))] + word + boundary
-        self.autocorrect.ignore(word)
-        ignored = list(self.config["ignored_words"])
-        if word.lower() not in (x.lower() for x in ignored):
-            ignored.append(word)
-            self.config["ignored_words"] = ignored
+        # One Backspace is often just a normal edit, so it only reverts this fix. Undoing the
+        # same word a second time means it's meant: stop fixing it and remember that.
+        key = word.lower()
+        self.undo_counts[key] = self.undo_counts.get(key, 0) + 1
+        if self.undo_counts[key] >= 2:
+            self.autocorrect.ignore(word)
+            ignored = list(self.config["ignored_words"])
+            if key not in (x.lower() for x in ignored):
+                ignored.append(word)
+                self.config["ignored_words"] = ignored
+        else:
+            self.skip_once = word  # don't re-fix it as the user carries on typing
         self._changed()
         return True
 

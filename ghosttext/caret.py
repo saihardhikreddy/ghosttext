@@ -1,8 +1,9 @@
 """Find the text caret on screen in whatever app has focus.
 
 Tries, in order: the classic Win32 caret (Notepad, most native apps), the MSAA
-caret object (Chrome, Edge, Firefox, Electron), then UI Automation's
-TextPattern2 caret range (Word, modern XAML apps). Also detects password fields.
+caret object (Firefox, Chromium apps with accessibility on), then UI Automation:
+TextPattern2's caret range (Word, modern XAML apps) or TextPattern's selection
+(Chrome, Edge, Electron). Also detects password fields.
 Must be used from a single worker thread (COM)."""
 import ctypes
 import logging
@@ -102,17 +103,36 @@ class CaretLocator:
             return None
         return Caret(x, y, ch, "msaa")
 
+    def _caret_range(self, el=None):
+        """(caret range, text pattern) for the focused element. Uses TextPattern2's caret
+        range where the app has it (Word, XAML) and otherwise TextPattern's selection,
+        which Chrome, Electron and other Chromium apps expose instead."""
+        el = el or self.uia.GetFocusedElement()
+        if not el:
+            return None, None
+        pat = el.GetCurrentPattern(UIA_TextPattern2Id)
+        if pat:
+            tp2 = pat.QueryInterface(self.UIA.IUIAutomationTextPattern2)
+            _active, rng = tp2.GetCaretRange()
+            if rng:
+                return rng, tp2
+        pat = el.GetCurrentPattern(UIA_TextPatternId)
+        if not pat:
+            return None, None
+        tp = pat.QueryInterface(self.UIA.IUIAutomationTextPattern)
+        sel = tp.GetSelection()
+        if not sel or sel.Length < 1:
+            return None, None
+        rng = sel.GetElement(0)
+        if sel.Length > 1 or rng.GetText(1):  # a real selection, not a caret: use its end
+            rng = rng.Clone()
+            rng.MoveEndpointByRange(0, rng, 1)  # Start <- End
+        return rng, tp
+
     def _uia(self, fg, gti):
         if not self.uia:
             return None
-        el = self.uia.GetFocusedElement()
-        if not el:
-            return None
-        pat = el.GetCurrentPattern(UIA_TextPattern2Id)
-        if not pat:
-            return None
-        tp2 = pat.QueryInterface(self.UIA.IUIAutomationTextPattern2)
-        _active, rng = tp2.GetCaretRange()
+        rng, _tp = self._caret_range()
         if not rng:
             return None
         rects = list(rng.GetBoundingRectangles() or ())
@@ -170,12 +190,9 @@ class CaretLocator:
         if not self.uia:
             return None
         try:
-            el = self.uia.GetFocusedElement()
-            pat = el.GetCurrentPattern(UIA_TextPattern2Id)
-            if not pat:
+            caret, _tp = self._caret_range()
+            if not caret:
                 return None
-            tp2 = pat.QueryInterface(self.UIA.IUIAutomationTextPattern2)
-            _active, caret = tp2.GetCaretRange()
             r = caret.Clone()
             r.MoveEndpointByUnit(1, 0, 1)  # End += 1 character
             nxt = r.GetText(1)
@@ -189,13 +206,10 @@ class CaretLocator:
         if not self.uia:
             return None
         try:
-            el = self.uia.GetFocusedElement()
-            pat = el.GetCurrentPattern(UIA_TextPattern2Id)
-            if not pat:
+            caret, tp = self._caret_range()
+            if not caret:
                 return None
-            tp2 = pat.QueryInterface(self.UIA.IUIAutomationTextPattern2)
-            _active, caret = tp2.GetCaretRange()
-            doc = tp2.DocumentRange
+            doc = tp.DocumentRange
             r = doc.Clone()
             # Make r = [document start, caret]
             r.MoveEndpointByRange(1, caret, 0)  # End <- caret.Start
