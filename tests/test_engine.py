@@ -348,6 +348,19 @@ def test_model_download_cut_off_is_not_kept():
             server.shutdown()
             server.server_close()
 
+
+def test_hotkey_needs_a_modifier_and_a_known_key():
+    from ghosttext.app import MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, parse_hotkey
+    assert parse_hotkey("ctrl+alt+g") == (MOD_NOREPEAT | MOD_CONTROL | MOD_ALT, ord("G"))
+    assert parse_hotkey("Ctrl + Shift + 7") == (MOD_NOREPEAT | MOD_CONTROL | MOD_SHIFT, ord("7"))
+    assert parse_hotkey("alt+space")[1] == 0x20
+    assert parse_hotkey("ctrl+alt+f5")[1] == 0x74  # VK_F5
+    assert parse_hotkey("ctrl+F12")[1] == 0x7B
+    # A bare letter would swallow that letter everywhere; the rest name no key GhostText knows.
+    for bad in ["g", "space", "f5", "", None, "ctrl+alt", "ctrl+alt+;", "ctrl-alt-g", "ctrl+g+h",
+                "ctrl+f13", "ctrl+é"]:
+        assert parse_hotkey(bad)[1] == 0, bad
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

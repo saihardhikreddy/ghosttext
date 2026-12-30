@@ -24,9 +24,16 @@ HOTKEY_ID = 1
 
 
 def parse_hotkey(text):
-    """'ctrl+alt+g' -> (modifiers, virtual key)."""
+    """'ctrl+alt+g' -> (modifiers, virtual key); vk 0 when `text` is not a usable shortcut.
+
+    The key must be a letter, a digit, space or F1-F12, held with at least one of ctrl, alt,
+    shift or win. A bare "g" used to register G itself as the toggle, so typing that letter
+    anywhere switched GhostText on and off and never reached the app. Unknown parts
+    ("ctrl+alt+;", "ctrl-alt-g") used to be dropped without a word: ";" was registered as the
+    wrong key and the dashed one as no key at all, reported as "taken by another app".
+    """
     mods, vk = MOD_NOREPEAT, 0
-    for part in text.lower().replace(" ", "").split("+"):
+    for part in str(text or "").lower().replace(" ", "").split("+"):
         if part in ("ctrl", "control"):
             mods |= MOD_CONTROL
         elif part == "alt":
@@ -35,10 +42,18 @@ def parse_hotkey(text):
             mods |= MOD_SHIFT
         elif part == "win":
             mods |= MOD_WIN
-        elif len(part) == 1:
-            vk = ord(part.upper())
+        elif vk:
+            return mods, 0  # two keys: "ctrl+g+h"
+        elif len(part) == 1 and part.isascii() and part.isalnum():
+            vk = ord(part.upper())  # VK codes of A-Z and 0-9 are their ASCII codes
         elif part == "space":
             vk = 0x20
+        elif part[:1] == "f" and part[1:].isdigit() and 1 <= int(part[1:]) <= 12:
+            vk = 0x70 + int(part[1:]) - 1  # VK_F1..VK_F12
+        else:
+            return mods, 0
+    if mods == MOD_NOREPEAT:
+        return mods, 0
     return mods, vk
 
 
@@ -119,7 +134,10 @@ class App:
             # Use the configured shortcut, or the first free fallback if another app owns it.
             for hk in [self.config["hotkey"], "ctrl+shift+g", "ctrl+alt+h", "ctrl+shift+h"]:
                 mods, vk = parse_hotkey(hk)
-                if vk and ctypes.windll.user32.RegisterHotKey(None, HOTKEY_ID, mods, vk):
+                if not vk:
+                    log.warning("hotkey %r is not a valid shortcut (e.g. ctrl+alt+g)", hk)
+                    continue
+                if ctypes.windll.user32.RegisterHotKey(None, HOTKEY_ID, mods, vk):
                     self.hotkey = hk
                     break
                 log.warning("hotkey %s is taken by another app", hk)
