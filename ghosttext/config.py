@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import re
 import sys
 import threading
 from pathlib import Path
@@ -75,6 +76,19 @@ def _in_range(key, value):
     return (low is None or value >= low) and (high is None or value <= high)
 
 
+_COLOR = re.compile(r"#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
+
+
+def _color(value):
+    """'#rrggbb' for a '#rgb' or '#rrggbb' colour (the # optional), else None. The overlay
+    reads exactly six hex digits: "#888" or "grey" raised on every suggestion it drew."""
+    m = _COLOR.fullmatch(value.strip()) if isinstance(value, str) else None
+    if not m:
+        return None
+    h = m.group(1)
+    return "#" + (h if len(h) == 6 else "".join(c + c for c in h)).lower()
+
+
 def _fits(value, default):
     """Is `value` usable where DEFAULTS has `default`? (an int is fine for a float)"""
     if isinstance(default, bool) or isinstance(value, bool):
@@ -106,6 +120,12 @@ class Config:
                 if not _in_range(key, value):
                     log.warning("config.json: %s = %r is out of range; using %r", key, value, default)
                     continue
+                if key == "ghost_color":
+                    if _color(value) is None:
+                        log.warning("config.json: ghost_color %r is not a #rrggbb colour; using %r",
+                                    value, default)
+                        continue
+                    value = _color(value)
                 if isinstance(default, list) and not all(isinstance(x, str) for x in value):
                     # e.g. "excluded_apps": ["Code.exe", null] made is_excluded() raise on
                     # every focus change; keep the names and drop the rest

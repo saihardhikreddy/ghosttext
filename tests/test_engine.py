@@ -290,6 +290,24 @@ def test_config_out_of_range_numbers_fall_back_to_default():
             cfgmod.APP_DIR, cfgmod.CONFIG_PATH = old
 
 
+def test_config_ghost_color_must_be_a_hex_colour():
+    import json
+    import tempfile
+    from pathlib import Path
+    from ghosttext import config as cfgmod
+    old = cfgmod.APP_DIR, cfgmod.CONFIG_PATH
+    with tempfile.TemporaryDirectory() as d:
+        cfgmod.APP_DIR, cfgmod.CONFIG_PATH = Path(d), Path(d) / "config.json"
+        try:
+            for saved, expected in (("#888", "#888888"), ("AABBCC", "#aabbcc"), (" #123456 ", "#123456"),
+                                    ("grey", cfgmod.DEFAULTS["ghost_color"]),
+                                    ("#12345", cfgmod.DEFAULTS["ghost_color"])):
+                cfgmod.CONFIG_PATH.write_text(json.dumps({"ghost_color": saved}), encoding="utf-8")
+                assert cfgmod.Config()["ghost_color"] == expected, saved
+        finally:
+            cfgmod.APP_DIR, cfgmod.CONFIG_PATH = old
+
+
 def test_config_lists_keep_only_names():
     import json
     import tempfile
